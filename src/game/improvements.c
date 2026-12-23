@@ -31,6 +31,18 @@ const SwitchInfo Improvements_List[] = {
     {"university_courses", "Universities count",
      "Courses need a University; one staff member away per University.",
      &improvements.university_courses},
+    {"objectives", "Objectives",
+     "What to do next: swipe from the left edge, or click the handle.",
+     &improvements.objectives},
+    {"objective_timers", "Time left",
+     "With the objectives: the days left to meetings and attacks.",
+     &improvements.objective_timers},
+    {"chapter_windows", "Chapter windows",
+     "The story so far and the new goals as each chapter begins.",
+     &improvements.chapter_windows},
+    {"chapter_saves", "Chapter saves",
+     "Saved as each chapter starts; LOAD CHAPTER on the disk screen.",
+     &improvements.chapter_saves},
 };
 
 const int Improvements_Count = (int)SDL_arraysize(Improvements_List);

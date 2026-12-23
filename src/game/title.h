@@ -9,7 +9,8 @@
 
 // Port addition (--quick-start, main.c): the next game starts without the
 // start menu and the choice of the hero, which is random. `save` is
-// nullptr for a new game, a slot's number, or the path of a DOS save file;
+// nullptr for a new game, a slot's number, "chapter1" to
+// "chapter5" (game/chapters.h), or the path of a DOS save file;
 // it stays the caller's.
 void Title_SetQuickStart(bool on, const char *save);
 // Game_Main, once the game is set up: loads the save. False if there is none

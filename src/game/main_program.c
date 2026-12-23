@@ -13,6 +13,7 @@
 #include "game/autosave.h"
 #include "game/baseeff.h"
 #include "game/cargo.h"
+#include "game/chapters.h"
 #include "game/colonize.h"
 #include "game/command.h"
 #include "game/courses.h"
@@ -464,6 +465,7 @@ static bool wait_for_event(void)
         // bigger cheat once) here when Cheat_Requested is set, which nothing
         // does, so the port leaves it out.
         Options_Frame();  // port addition: the port menu's changes, frozen cheats
+        Chapters_Frame();  // port improvement (game/chapters.h)
         Autosave_Frame();  // port improvement (game/autosave.h): the quick save
         if (!wait_retrace())
             return false;

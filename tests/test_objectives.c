@@ -1,0 +1,220 @@
+// objectives: the hints (game/objectives.h, game/hints.h): the subchapter a
+// state of the game is in, its numbers and timers, that working them out
+// changes nothing in the game, and the drawer's swipes and clicks.
+#include <SDL3/SDL.h>
+#include <stdio.h>
+
+#include "game/dseg.h"
+#include "game/hints.h"
+#include "game/improvements.h"
+#include "game/main_program.h"
+#include "game/message.h"
+#include "game/objectives.h"
+#include "game/options.h"
+#include "game/system.h"
+#include "platform/video.h"
+
+static bool ok = true;
+#define CHECK(c) do { if (!(c)) { printf("FAILED line %d: %s\n", __LINE__, #c); ok = false; } } while (0)
+
+static Objectives o;
+
+static void reset(void)
+{
+    dseg_clear();
+    vid_clear();
+    dseg_init();
+    system_init();
+    Game_InitGameData();
+    Message_Init();
+    ds.Game_BuildingCount = 0;
+    ds.Game_StoryStage = 1;
+    ds.Game_Year = 2927;
+    ds.Game_Month = 8;
+    ds.Game_Day = 13;
+    ds.Game_Hour = 0;
+    ds.Game_CurrentScreen = 1;
+    ds.Game_ScreenSwitch = 0;
+    ds.Intel_Race2Timer3 = 6200;
+}
+
+static void compute(void)
+{
+    static DSeg before;
+    SDL_memcpy(&before, &ds, sizeof ds);
+    Objectives_Compute(&o);
+    CHECK(SDL_memcmp(&before, &ds, sizeof ds) == 0);
+}
+
+static bool in(const char *number)
+{
+    if (o.current < 0 || SDL_strcmp(o.subs[o.current].number, number) != 0) {
+        printf("in %s, not %s\n", o.current < 0 ? "none" : o.subs[o.current].number, number);
+        return false;
+    }
+    return true;
+}
+
+static const ObjectiveStep *step(const char *text)
+{
+    static const ObjectiveStep none;
+    for (int i = 0; o.current >= 0 && i < o.subs[o.current].count; i++)
+        if (SDL_strcmp(o.subs[o.current].steps[i].text, text) == 0)
+            return &o.subs[o.current].steps[i];
+    printf("no step \"%s\"\n", text);
+    return &none;
+}
+
+static void test_satellite(void)
+{
+    reset();
+    compute();
+    CHECK(o.number == 1 && in("1.1") && o.timer_count == 1 && o.timers[0].hours == 6200);
+    CHECK(Objectives_FirstOpen(&o.subs[o.current]) == 0);
+    ds.Game_StaffHired[3] = 2;
+    ds.Research_Products[2].State = 2;
+    ds.Research_Products[2].Progress = 3500;
+    compute();
+    CHECK(Objectives_FirstOpen(&o.subs[o.current]) == 1);
+    CHECK(step("Research Satellite")->have == 35 && step("Research Satellite")->percent);
+    ds.Research_Products[2].State = 5;
+    compute();
+    CHECK(step("Build Satellites")->have == 0 && step("Build Satellites")->need == 1);
+    ds.Research_Products[2].Stock = 1;
+    compute();
+    CHECK(Objectives_FirstOpen(&o.subs[o.current]) == 3);
+    // Launched to Apollo: the next subchapter.
+    ds.Research_Products[2].Stock = 0;
+    TBody *apollo = nullptr;
+    for (int i = 0; i < ds.Galaxy_MoonLists[0][4].Count; i++)
+        apollo = &ds.Galaxy_Bodies[0][ds.Galaxy_MoonLists[0][4].Moons[0] - 1];
+    CHECK(apollo != nullptr);
+    if (apollo)
+        apollo->Satellite = 1;
+    compute();
+    CHECK(in("1.2"));
+}
+
+static void test_deadline(void)
+{
+    // With little time left, Jade comes before the economy.
+    reset();
+    ds.Research_Products[5].State = 5;
+    ds.Intel_Race2Timer3 = 500;
+    compute();
+    CHECK(in("1.7"));
+}
+
+static void test_wars(void)
+{
+    reset();
+    ds.Game_StoryStage = 2;
+    ds.Intel_MorgrulAttack1Timer = 480;
+    ds.Research_Products[9].State = 5;
+    ds.Research_Products[9].Stock = 7;
+    ds.Research_Products[10].State = 5;
+    compute();
+    CHECK(o.number == 3 && in("3.1") && step("Build Hunters")->have == 7);
+    CHECK(step("Build Hunters")->need == 20 && step("Arm: Laser cannons")->need == 40);
+    CHECK(o.timer_count == 1 && o.timers[0].hours == 480);
+    ds.Game_StoryStage = 5;
+    compute();
+    CHECK(o.number == 4 && in("4.1"));
+    ds.Game_StoryStage = 6;
+    compute();
+    CHECK(o.number == 5 && in("5.1"));
+    CHECK(SDL_strlen(o.recap) > 0);
+}
+
+// Every chapter, in games where nothing was done: no crash, texts that fit.
+static void test_texts(void)
+{
+    for (int stage = 1; stage <= 6; stage++)
+        for (int state = 0; state <= 5; state += 5) {
+            reset();
+            ds.Game_StoryStage = (uint8_t)stage;
+            for (int i = 0; i < 35; i++)
+                ds.Research_Products[i].State = (int16_t)state;
+            for (int s = 0; s < 8; s++)
+                ds.Galaxy_SystemStatus[s] = state ? 1 : -1;
+            compute();
+            CHECK(o.current >= 0);
+            for (int i = 0; i < o.count; i++)
+                for (int k = 0; k < o.subs[i].count; k++)
+                    CHECK(o.subs[i].steps[k].text[0] && SDL_strlen(o.subs[i].steps[k].text) < 39
+                          && SDL_strlen(o.subs[i].steps[k].tip) <= 90);
+        }
+}
+
+static bool says(const char *what)
+{
+    char buf[1000];
+    return SDL_strstr(Hints_Describe(buf, sizeof buf), what) != nullptr;
+}
+
+static void swipe(float from, float to, float y)
+{
+    if (Hints_Pointer(POINTER_PRESS, from, y)) {
+        Hints_Pointer(POINTER_MOVE, to, y);
+        Hints_Pointer(POINTER_RELEASE, to, y);
+    }
+}
+
+static void test_drawer(void)
+{
+    reset();
+    improvements = (Improvements){0};
+    Options_Frame();
+    CHECK(Options_GameRunning());
+    Hints_Update(1000);
+    char buf[1000];
+    CHECK(Hints_Describe(buf, sizeof buf)[0] == '\0' && !Hints_Pointer(POINTER_PRESS, 1, 150));
+    improvements.objectives = improvements.objective_timers = improvements.chapter_windows = true;
+    Hints_Update(2000);
+    CHECK(says("1.1 Satellite (away)") && says("! Reach Jade 258d 08h"));
+    // The game starts: the window, and after it the drawer.
+    CHECK(Hints_WindowPending() && says("window: 1 A NEW HOME"));
+    Hints_CloseWindow();
+    CHECK(!Hints_WindowPending() && says("[ ] Hire a developer") && !says("(away)"));
+    // The hint opens and closes on a click, and the next step's is closed.
+    CHECK(says("+ Hint") && !says("Dempsey"));
+    const float hint = 1.2f * (48 + 15 + 6 + 13 + 9 + 4);
+    swipe(30, 30, hint);
+    CHECK(says("Dempsey") && !says("+ Hint"));
+    swipe(30, 30, hint);
+    CHECK(says("+ Hint"));
+    swipe(30, 30, hint);
+    ds.Game_StaffHired[3] = 2;
+    Hints_Update(2500);
+    CHECK(says("[x] Hire a developer") && says("+ Hint"));
+    swipe(150, 60, 150);
+    CHECK(says("(away)"));
+    CHECK(!Hints_Pointer(POINTER_PRESS, 100, 150));  // the game's
+    swipe(2, 6, 210);                                // too short
+    CHECK(says("(away)"));
+    swipe(2, 90, 210);
+    CHECK(!says("(away)"));
+    CHECK(!Hints_Pointer(POINTER_PRESS, 100, 30));   // the toolbar
+    swipe(100, 100, 65);                             // the title
+    CHECK(says("(away)"));
+    swipe(4, 4, 186);                                // the handle
+    CHECK(!says("(away)"));
+    improvements.objective_timers = false;
+    Hints_Update(3000);
+    CHECK(!says("Reach Jade"));
+    // A battle shows nothing.
+    ds.Game_CurrentScreen = 29;
+    CHECK(Hints_Describe(buf, sizeof buf)[0] == '\0');
+}
+
+int main(void)
+{
+    test_satellite();
+    test_deadline();
+    test_wars();
+    test_texts();
+    test_drawer();
+    if (ok)
+        printf("ok\n");
+    return !ok;
+}

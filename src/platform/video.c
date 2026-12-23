@@ -27,6 +27,7 @@ static SDL_Window *window;
 static SDL_Renderer *renderer;
 static SDL_Texture *texture;
 static void (*overlay)(SDL_Renderer *);
+static void (*hud)(SDL_Renderer *);
 static SDL_Rect focus;
 static bool have_focus;
 // What Alt+Enter goes back to from a window.
@@ -215,6 +216,8 @@ void vid_present(void)
     SDL_RenderTexture(renderer, texture, nullptr, nullptr);
     if (have_focus && mode == VID_MODE_13H)
         draw_focus();
+    if (hud && !overlay)
+        hud(renderer);
     if (overlay) {
         int w, h;
         SDL_RendererLogicalPresentation lp;
@@ -223,6 +226,7 @@ void vid_present(void)
         overlay(renderer);
         SDL_SetRenderLogicalPresentation(renderer, w, h, lp);
     }
+
     SDL_RenderPresent(renderer);
 }
 
@@ -231,6 +235,11 @@ void vid_set_focus(const SDL_Rect *r)
     have_focus = r != nullptr;
     if (r)
         focus = *r;
+}
+
+void vid_set_hud(void (*draw)(SDL_Renderer *))
+{
+    hud = draw;
 }
 
 void vid_set_overlay(void (*draw)(SDL_Renderer *))

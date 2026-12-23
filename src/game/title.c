@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "game/blit.h"
+#include "game/chapters.h"
 #include "game/gfx.h"
 #include "game/gfxpath.h"
 #include "game/keyplay.h"
@@ -87,7 +88,9 @@ bool Title_QuickLoad(void)
     bool ok;
     char *end;
     long slot = SDL_strtol(save, &end, 10);
-    if (*save && !*end) {
+    if (SDL_strncmp(save, "chapter", 7) == 0) {
+        ok = Chapters_Load(SDL_atoi(save + 7));
+    } else if (*save && !*end) {
         int16_t y, rows;
         SaveLoad_SlotArea(&y, &rows);
         SaveLoad_ReadSlotNames();

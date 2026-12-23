@@ -19,6 +19,7 @@
 #include "game/improvements.h"
 #include "game/keyplay.h"
 #include "game/gfx.h"
+#include "game/hints.h"
 #include "game/lang.h"
 #include "game/main_program.h"
 #include "game/music.h"
@@ -359,9 +360,11 @@ static int play(void)
         timing_set_restart_handler(on_restart);
         if (setjmp(exit_jump) == 0) {
             boot();
+            Hints_Start();
             Game_Main();
             exit_code = 0;
         }
+        Hints_Stop();
         KeyPlay_Stop();
         if (replay) {
             // The state as the game left it, before any restart or VICTORY.

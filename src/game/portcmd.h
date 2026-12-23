@@ -24,6 +24,7 @@ enum : int16_t {
     CMD_REMOVE_STOP,
     CMD_START_ROUTE,
     CMD_END_ROUTE,
+    CMD_LOAD_CHAPTER,  // game/chapters.h
     CMD_COUNT,
 };
 
@@ -33,7 +34,8 @@ enum : int16_t {
     SCREEN_COUNT = 39,
 };
 
-// Ui::Screens[screen], or the port's record.
+// Ui::Screens[screen], or the port's record: its own screens, and the disk
+// screen (12, and 38 from the start menu) with LOAD CHAPTER before EXIT TO DOS.
 const TScreenInfo *PortCmd_Screen(int16_t screen);
 // The toolbar caption of command `id` (Ui::ButtonLabels[id] or the port's,
 // in the game's language).

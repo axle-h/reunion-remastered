@@ -29,6 +29,7 @@ static uint64_t next_ns;
 static void (*quit_handler)(void);
 static void (*restart_handler)(void);
 static void (*mouse_hook)(void);
+static void (*hold_hook)(void);
 static unsigned idle_polls;
 
 enum : unsigned { IDLE_POLLS_PER_RETRACE = 4 };
@@ -99,6 +100,8 @@ bool timing_wait_retrace(void)
     // The port menu holds the game here until it is closed.
     if (input_take_menu_request())
         menu_run();
+    if (hold_hook)
+        hold_hook();
     if (autopilot_init())
         autopilot_frame(frames);
     if (mouse_hook && !input_quit_requested())
@@ -158,4 +161,9 @@ bool timing_wait_frames(int n)
         if (!timing_wait_retrace())
             return false;
     return true;
+}
+
+void timing_set_hold_hook(void (*hook)(void))
+{
+    hold_hook = hook;
 }

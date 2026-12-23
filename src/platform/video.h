@@ -79,6 +79,10 @@ int vid_fullscreen_modes(SDL_DisplayMode *modes, int max);
 // Drawn over every presented frame, in render output pixels with no
 // logical presentation (the port menu). nullptr: none.
 void vid_set_overlay(void (*draw)(SDL_Renderer *));
+// Drawn over the game's frame and under the overlay, with the game's logical
+// presentation (320x240 in mode 13h), which it leaves as it was: the
+// objectives (game/hints.h). nullptr: none.
+void vid_set_hud(void (*draw)(SDL_Renderer *));
 // A frame drawn around the rectangle (game pixels of mode 13h) on every
 // presented frame, over the game and under the overlay: the keyboard's
 // focus (game/keyplay.h). nullptr: none.
