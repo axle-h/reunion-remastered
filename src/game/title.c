@@ -9,6 +9,7 @@
 #include "game/keyplay.h"
 #include "game/mouse.h"
 #include "game/music.h"
+#include "game/saveload.h"
 #include "game/sound.h"
 #include "game/system.h"
 
@@ -66,6 +67,44 @@ void Title_HeroSelect(void)
     Sound_PlaySelectSfx(3);
     Gfx_FadeOutSteps(0, 0xFF, pal, 120);
     Sound_FreeSelectSfx();
+}
+
+static bool quick_start;
+static const char *quick_save;
+
+void Title_SetQuickStart(bool on, const char *save)
+{
+    quick_start = on;
+    quick_save = save;
+}
+
+bool Title_QuickLoad(void)
+{
+    const char *save = quick_start ? quick_save : nullptr;
+    Title_SetQuickStart(false, nullptr);
+    if (!save)
+        return false;
+    bool ok;
+    char *end;
+    long slot = SDL_strtol(save, &end, 10);
+    if (*save && !*end) {
+        int16_t y, rows;
+        SaveLoad_SlotArea(&y, &rows);
+        SaveLoad_ReadSlotNames();
+        ok = slot >= 1 && slot <= rows;
+        if (ok) {
+            ds.SaveLoad_SelectedSlot = (int16_t)slot;
+            ok = SaveLoad_Transfer(false);
+        }
+        game_free(ds.SaveLoad_SlotTable);
+        ds.SaveLoad_SlotTable = nullptr;
+    } else {
+        uint8_t name[0x14];
+        ok = SaveLoad_TransferFile(save, name, false);
+    }
+    if (!ok)
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Quick start: can't load %s", save);
+    return ok;
 }
 
 // 321d:0155
@@ -137,7 +176,10 @@ void Title_InitTitleAndMainMenu(void)
 
     ds.Game_Hero = (int16_t)(System_Random(2) + 1);
     ds.Game_HeroSpriteX = ds.Game_Hero == 1 ? 0x45 : 1;
-    Title_StartMenu();
+    if (quick_start)
+        ds.Game_StartChoice = 0;  // port addition: neither menu nor hero choice
+    else
+        Title_StartMenu();
     if (ds.Game_StartChoice == 3)
         Gfx_FatalExit();
     if (ds.Game_StartChoice == 1) {

@@ -309,6 +309,14 @@ static void startup(void)
         ds.Game_CurrentScreen = 12;
         ds.Game_ScreenSwitch = 1;
     }
+    if (Title_QuickLoad()) {  // port addition: --quick-start with a save
+        Autosave_Reset();
+        Gfx_DrawGameDate();
+        Gfx_DrawCredits();
+        ds.Game_CurrentScreen = 1;
+        ds.Game_ScreenSwitch = 1;
+        ds.GfxPath_PageFlagB = 1;
+    }
     Mouse_ShowCursor();
 }
 

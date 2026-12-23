@@ -25,6 +25,7 @@
 #include "game/options.h"
 #include "game/state.h"
 #include "game/system.h"
+#include "game/title.h"
 #include "platform/audio.h"
 #include "platform/autopilot.h"
 #include "platform/config.h"
@@ -68,7 +69,7 @@ static int exit_code;
 }
 
 // Command line: [--cutscene=credits|intro|victory] [--replay=SCRIPT]
-// [--import=PATH] [--language=NAME] [DATA_DIR].
+// [--import=PATH] [--language=NAME] [--quick-start[=SAVE]] [DATA_DIR].
 // The port menu's Skip intro skips the credits and intro before the game, and
 // so does an autopilot script (its frame numbers count from the game's
 // start).
@@ -86,6 +87,11 @@ static const char *import_path;
 // --language=english|german|french|italian sets the language as the port
 // menu does (scripted runs read no config file).
 static const char *language_arg;
+// --quick-start goes straight into a new game, past the cut-scenes, the start
+// menu and the choice of the hero; =SAVE loads that slot (1 to 13, 13 the
+// autosave) or DOS save file. For testing.
+static bool quick_start;
+static const char *quick_save;
 static const char *data_arg;
 
 // A replay that goes on this many frames past the script's last event
@@ -103,7 +109,12 @@ static void parse_args(int argc, char *argv[])
             import_path = argv[i] + 9;
         else if (SDL_strncmp(argv[i], "--language=", 11) == 0)
             language_arg = argv[i] + 11;
-        else if (!data_arg)
+        else if (SDL_strcmp(argv[i], "--quick-start") == 0)
+            quick_start = true;
+        else if (SDL_strncmp(argv[i], "--quick-start=", 14) == 0) {
+            quick_start = true;
+            quick_save = argv[i] + 14;
+        } else if (!data_arg)
             data_arg = argv[i];
     }
 }
@@ -316,7 +327,8 @@ static bool play_cutscenes(void)
 {
     bool play_game = true;
     Cutscene cutscene;
-    skip_intro |= autopilot_active();
+    skip_intro |= autopilot_active() || quick_start;
+    Title_SetQuickStart(quick_start, quick_save);
     if (only_cutscene) {
         play_game = false;
         if (cutscene_from_name(only_cutscene, &cutscene))

@@ -104,6 +104,12 @@ port's own menus and messages are translated too. `--language=english`,
 `reunion --cutscene=credits`, `intro` or `victory` plays one of the
 cut-scenes and exits.
 
+### Straight into the game
+
+`reunion --quick-start` starts a new game without the credits, the intro, the
+start menu and the choice of the hero. `--quick-start=3` loads save slot 3
+(13 is the autosave), and `--quick-start=PATH` a DOS save file.
+
 ## The port menu
 
 F1 opens the port menu over the game, and F1 or Escape closes it. Pick a
