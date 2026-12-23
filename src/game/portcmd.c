@@ -4,6 +4,7 @@
 
 #include "game/blit.h"
 #include "game/gfxpath.h"
+#include "game/improvements.h"
 #include "game/lang.h"
 #include "game/system.h"
 
@@ -16,6 +17,8 @@ static const TScreenInfo route_screen = {
     .Icons = {24, 16},
 };
 
+enum : int16_t { SCREEN_DISK = 12, SCREEN_DISK_START = 38 };
+
 typedef struct PortCommand {
     const char *label;  // as the original's, 17 characters; translated in lang.c
     const char *sound;
@@ -27,6 +30,7 @@ static const PortCommand commands[CMD_COUNT - CMD_ORIGINAL_COUNT] = {
     [CMD_REMOVE_STOP - CMD_ORIGINAL_COUNT] = {"REMOVE STOP      ", "cancel"},
     [CMD_START_ROUTE - CMD_ORIGINAL_COUNT] = {"START ROUTE      ", "okay"},
     [CMD_END_ROUTE - CMD_ORIGINAL_COUNT] = {"END ROUTE        ", "abort"},
+    [CMD_LOAD_CHAPTER - CMD_ORIGINAL_COUNT] = {"LOAD CHAPTER     ", "okay"},
 };
 
 static const PortCommand *command(int16_t id)
@@ -38,6 +42,15 @@ const TScreenInfo *PortCmd_Screen(int16_t screen)
 {
     if (screen == SCREEN_ROUTE)
         return &route_screen;
+    if (improvements.chapter_saves && (screen == SCREEN_DISK || screen == SCREEN_DISK_START)) {
+        // EXIT TO DOS, the last icon, moves one to the right.
+        static TScreenInfo disk;
+        disk = ds.Ui_Screens[screen - 1];
+        disk.Icons[disk.IconCount] = disk.Icons[disk.IconCount - 1];
+        disk.Icons[disk.IconCount - 1] = CMD_LOAD_CHAPTER;
+        disk.IconCount++;
+        return &disk;
+    }
     return &ds.Ui_Screens[screen - 1];
 }
 
@@ -71,6 +84,7 @@ enum : int {
 // The original commands whose icons the port's are made from.
 enum : int16_t {
     CMD_PLANET_INFO = 9,
+    CMD_LOAD = 47,
     CMD_ADD_STATION = 10,
     CMD_END_TALK = 54,
     CMD_ABORT_MOVE = 57,
@@ -216,6 +230,18 @@ static void route_icon(uint8_t *icon)
         }
 }
 
+// LOAD's icon with a bookmark over its corner.
+static void chapter_icon(uint8_t *icon)
+{
+    decode(CMD_LOAD, icon);
+    for (int y = 0; y < 13; y++)
+        for (int x = 29; x < 36; x++) {
+            if (y >= 10 && SDL_abs(x - 32) < y - 9)
+                continue;  // the notch
+            *pixel(icon, x, y) = x == 29 ? GREEN_LIGHT : x == 35 ? GREEN_DARK : GREEN;
+        }
+}
+
 void PortCmd_DrawIcon(int16_t id, uint8_t *cell)
 {
     uint8_t icon[ICON_H * ROW + AT] = {};
@@ -232,6 +258,9 @@ void PortCmd_DrawIcon(int16_t id, uint8_t *cell)
         break;
     case CMD_END_ROUTE:
         decode(CMD_ABORT_MOVE, icon);
+        break;
+    case CMD_LOAD_CHAPTER:
+        chapter_icon(icon);
         break;
     default:
         GfxPath_DrawIcon(ds.GfxPath_CommandIcon[id], cell);

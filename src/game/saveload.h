@@ -75,6 +75,12 @@ void SaveLoad_LoadGame(void);
 void SaveLoad_LoadInit(void);
 // 1a3e:0c40: fills the 12-entry slot table at DS:7734^ (Used byte + string[20]).
 void SaveLoad_ReadSlotNames(void);
+// Port improvement (game/chapters.h): a chapter's file in the player's
+// directory, written, or read whole (SDL_free it; nullptr: none), and a game
+// in the port's format loaded from memory.
+bool SaveLoad_WriteChapter(int number, const void *data, size_t size);
+void *SaveLoad_ReadChapter(int number, size_t *size);
+bool SaveLoad_LoadFromMemory(const void *data, size_t size);
 // 1a3e:146e
 void SaveLoad_PressButton(int16_t which);
 // 1a3e:14b5

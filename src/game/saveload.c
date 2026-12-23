@@ -6,6 +6,7 @@
 #include "game/anim.h"
 #include "game/autosave.h"
 #include "game/blit.h"
+#include "game/chapters.h"
 #include "game/courses.h"
 #include "game/gfx.h"
 #include "game/gfxpath.h"
@@ -16,6 +17,7 @@
 #include "game/mouse.h"
 #include "game/music.h"
 #include "game/options.h"
+#include "game/portcmd.h"
 #include "game/routes.h"
 #include "game/sound.h"
 #include "game/storefull.h"
@@ -318,6 +320,36 @@ bool SaveLoad_WriteAutosave(const void *data, size_t size)
     return slot_path(path, sizeof path, AUTOSAVE_SLOT, true) && SDL_SaveFile(path, data, size);
 }
 
+static bool chapter_path(char *path, size_t size, int number)
+{
+    const char *dir = player_dir();
+    if (dir)
+        SDL_snprintf(path, size, "%sreunion.ch%d", dir, number);
+    return dir != nullptr;
+}
+
+bool SaveLoad_WriteChapter(int number, const void *data, size_t size)
+{
+    char path[1024];
+    return chapter_path(path, sizeof path, number) && SDL_SaveFile(path, data, size);
+}
+
+void *SaveLoad_ReadChapter(int number, size_t *size)
+{
+    char path[1024];
+    return chapter_path(path, sizeof path, number) ? SDL_LoadFile(path, size) : nullptr;
+}
+
+bool SaveLoad_LoadFromMemory(const void *data, size_t size)
+{
+    SDL_IOStream *f = SDL_IOFromConstMem(data, size);
+    if (!f)
+        return false;
+    uint8_t name[0x14];
+    bool ok = transfer(f, name, false, true);
+    return SDL_CloseIO(f) && ok;
+}
+
 // 1a3e:029c
 void SaveLoad_SaveLoadGame(bool save)
 {
@@ -600,6 +632,14 @@ void SaveLoad_DiskScreen(void)
         TextFile_InputLine(name, 0x10, slot_y(sel), 0x13, true);
         if (ds.TextFile_InputEscaped == 0)
             SaveLoad_SaveGame();
+        ds.Game_ScreenSwitch = true;
+        ds.Game_CurrentScreen = 1;
+        ds.GfxPath_PageFlagB = 1;
+    }
+    if (ds.Game_MenuCommand == CMD_LOAD_CHAPTER && Chapters_Choose()) {  // port improvement
+        Autosave_Reset();
+        Gfx_DrawGameDate();
+        Gfx_DrawCredits();
         ds.Game_ScreenSwitch = true;
         ds.Game_CurrentScreen = 1;
         ds.GfxPath_PageFlagB = 1;

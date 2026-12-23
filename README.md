@@ -104,6 +104,12 @@ port's own menus and messages are translated too. `--language=english`,
 `reunion --cutscene=credits`, `intro` or `victory` plays one of the
 cut-scenes and exits.
 
+### Straight into the game
+
+`reunion --quick-start` starts a new game without the credits, the intro, the
+start menu and the choice of the hero. `--quick-start=3` loads save slot 3
+(13 is the autosave), `--quick-start=chapter2` a chapter, and `--quick-start=PATH` a DOS save file.
+
 ## The port menu
 
 F1 opens the port menu over the game, and F1 or Escape closes it. Pick a
@@ -174,6 +180,28 @@ Changes to the game's design, all on unless you switch them off:
   University at one of your colonies (New Earth starts with one), and
   each University lets one more staff member be away at once, up to all
   four. Without one, the staff member says there is none to go to.
+- **Objectives:** what to do next, with numbers ("Build Hunters 7/20"), in
+  five chapters of numbered subchapters. On macOS they stand beside the
+  picture, in a window that is wider for them: click the title or swipe left
+  to put them away, click beside the picture to bring them back. In a window
+  too narrow for that, and on other systems, they wait in a drawer at the
+  left: swipe or drag from the edge, or click the handle, to pull it out;
+  swipe back or click its title to put it away. The title is the last subchapter
+  completed without a gap, so it gives nothing away. The first time, a note
+  says where to switch it off (the port menu, Improvements). The targets are the
+  [walkthrough](docs/walkthrough.md)'s. What gives more away, such as whom
+  to hire, waits behind the step's Hint button.
+  When an ore holds up what you are building, a step says so ("Find Raenium
+  near Jade"), and its Hint names the place.
+- **Time left:** with the objectives, the days to the next meeting or
+  attack. The last fifth is red, on the drawer's handle too.
+- **Chapter windows:** as each chapter begins, the story so far and what
+  comes now. The game waits until you close it.
+- **Chapter saves:** the game is saved as each chapter begins (one save a
+  chapter, `save/reunion.ch1` to `.ch5`), and LOAD CHAPTER on the disk
+  screen, before EXIT TO DOS, goes back to one. A chapter you have not
+  reached is offered if the game data has a `SAVE/CHAPTER.1` to `.5`: a copy
+  of such a save, renamed.
 
 The DOS game can't load a save that holds what only the port has: a trade
 route, more than 1,000 buildings or more than one staff member at the
@@ -237,9 +265,9 @@ starts a comment.
 | | `window_width`, `window_height` | the window's size (1280×960) |
 | | `fullscreen_width`, `fullscreen_height` | the full-screen mode; 0 is the desktop's |
 | | `fullscreen_refresh` | its refresh rate in Hz; 0 is any |
-| `[game]` | `skip_intro`, `colony_stats`, `detoxin_rate` | `on`, `off` |
+| `[game]` | `skip_intro`, `colony_stats`, `detoxin_rate`, `objectives_note` | `on`, `off` |
 | | `language` | `english`, `german`, `french`, `italian` |
-| `[improvements]` | `more_stations`, `repeat_build`, `trade_routes`, `keyboard_play`, `no_building_limit`, `autosave`, `storage_full_message`, `university_courses` | `on`, `off` |
+| `[improvements]` | `more_stations`, `repeat_build`, `trade_routes`, `keyboard_play`, `no_building_limit`, `autosave`, `storage_full_message`, `university_courses`, `objectives`, `objective_timers`, `chapter_windows`, `chapter_saves` | `on`, `off` |
 | `[fixes]` | `find_jade`, `mine_all_systems`, `meteorite_droids`, `build_on_moons`, `derricks_on_moons`, `drifting_ship`, `disband_list_count`, `annihilate_leaves_screen`, `autoplace_when_full`, `away_staff_hidden`, `cargo_planet_cap`, `station_storage`, `garrison_losses`, `colony_setups`, `demolish_droids`, `building_limit`, `spy_reports`, `league_tip` | `on`, `off` |
 | `[keys]` | see below | |
 

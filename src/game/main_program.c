@@ -13,6 +13,7 @@
 #include "game/autosave.h"
 #include "game/baseeff.h"
 #include "game/cargo.h"
+#include "game/chapters.h"
 #include "game/colonize.h"
 #include "game/command.h"
 #include "game/courses.h"
@@ -309,6 +310,14 @@ static void startup(void)
         ds.Game_CurrentScreen = 12;
         ds.Game_ScreenSwitch = 1;
     }
+    if (Title_QuickLoad()) {  // port addition: --quick-start with a save
+        Autosave_Reset();
+        Gfx_DrawGameDate();
+        Gfx_DrawCredits();
+        ds.Game_CurrentScreen = 1;
+        ds.Game_ScreenSwitch = 1;
+        ds.GfxPath_PageFlagB = 1;
+    }
     Mouse_ShowCursor();
 }
 
@@ -456,6 +465,7 @@ static bool wait_for_event(void)
         // bigger cheat once) here when Cheat_Requested is set, which nothing
         // does, so the port leaves it out.
         Options_Frame();  // port addition: the port menu's changes, frozen cheats
+        Chapters_Frame();  // port improvement (game/chapters.h)
         Autosave_Frame();  // port improvement (game/autosave.h): the quick save
         if (!wait_retrace())
             return false;

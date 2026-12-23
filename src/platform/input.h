@@ -54,6 +54,13 @@ void input_set_shift(bool held);
 // which then reaches neither the key queue nor, for a press, as typed text
 // (game/keyplay.h). nullptr: none.
 void input_set_key_hook(bool (*hook)(const SDL_KeyboardEvent *e));
+// Sees every press of the left button first, at (x, y) of the 320x240
+// picture. If it returns true it has taken it: the hook then gets the moves
+// up to the release, and the game sees none of it. It is also asked, by
+// POINTER_HOVER, about a mouse moved without that; true shows the system's
+// pointer there, as the game's own stays in the picture. nullptr: none.
+typedef enum : int { POINTER_PRESS, POINTER_MOVE, POINTER_RELEASE, POINTER_HOVER } PointerPhase;
+void input_set_pointer_hook(bool (*hook)(PointerPhase phase, float x, float y));
 // The mouse was moved or clicked since the last call (a real one, not
 // input_set_mouse).
 bool input_take_mouse_moved(void);

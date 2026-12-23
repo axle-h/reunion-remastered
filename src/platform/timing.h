@@ -41,3 +41,7 @@ uint64_t timing_frames(void);
 
 // Waits for n retraces (Crt.Delay-style waits are converted to retraces).
 bool timing_wait_frames(int n);
+
+// Called on every retrace where the port menu may open too: it may hold the
+// game, as the menu does, in a loop of its own. nullptr: none.
+void timing_set_hold_hook(void (*hook)(void));

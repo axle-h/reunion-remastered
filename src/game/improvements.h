@@ -44,6 +44,17 @@ typedef struct Improvements {
     // A university course needs a finished, powered University, and with N
     // of them up to N staff can be away at once (game/courses.h).
     bool university_courses;
+    // The objectives of the story over the game, at its lower left
+    // (game/hints.h).
+    bool objectives;
+    // With them, the time left to what is coming: meetings, attacks.
+    bool objective_timers;
+    // A window as each chapter begins, with the story so far; the game
+    // stands still until it is closed.
+    bool chapter_windows;
+    // The game is saved as each chapter of the story starts, and the disk
+    // screen's LOAD CHAPTER goes back to one (game/chapters.h).
+    bool chapter_saves;
 } Improvements;
 
 extern Improvements improvements;
