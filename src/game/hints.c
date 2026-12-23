@@ -8,7 +8,9 @@
 #include "game/objectives.h"
 #include "game/options.h"
 #include "platform/autopilot.h"
+#include "platform/config.h"
 #include "platform/input.h"
+#include "platform/menu.h"
 #include "platform/timing.h"
 #include "platform/video.h"
 
@@ -265,6 +267,11 @@ static int panel_x(void)
 
 static void pull(bool to)
 {
+    // Put away, the drawer has been seen, and its note with it.
+    if (out && !to && config.objectives_note) {
+        config.objectives_note = false;
+        config_save();
+    }
     out = to;
     if (screen == SCREEN_COMMAND)
         centre_out = to;
@@ -316,6 +323,12 @@ static void upper(char *dst, const char *src, size_t size)
         *dst = (char)SDL_toupper(*dst);
 }
 
+// Until the drawer is first put away.
+static void note_text(char *buf, size_t size)
+{
+    SDL_snprintf(buf, size, "To turn this off: port menu (%s), Improvements.", menu_opened_by());
+}
+
 // How far the player is, not what comes: "3.1 THE FIRST ATTACK DONE". Before
 // a chapter's first one, the chapter behind.
 static void title_text(char *buf, size_t size)
@@ -363,6 +376,11 @@ const char *Hints_Describe(char *buf, int size)
             p[0] ? " " : "", p);
         if (&s->steps[i] == hinted())
             ADD("%s\n", hint_open() ? hinted()->tip : "+ Hint");
+    }
+    if (out && config.objectives_note) {
+        char note[80];
+        note_text(note, sizeof note);
+        ADD("%s\n", note);
     }
 #undef ADD
     return buf;
@@ -592,7 +610,14 @@ static void draw_panel(void)
     box(left, MENU_BOTTOM + BAR_H, PANEL_W, VID_HEIGHT - MENU_BOTTOM - BAR_H);
 
     int y = PANEL_TOP;
-    const int bottom = VID_HEIGHT - FRAME - LINE;
+    int bottom = VID_HEIGHT - FRAME - LINE;
+    if (config.objectives_note) {
+        char note[80];
+        note_text(note, sizeof note);
+        bottom -= 2 * LINE + 3;
+        fill(x, bottom + LINE, right - x, 1, TRACK);
+        wrapped(x, bottom + LINE + 4, note, COLS, GREY);
+    }
     for (int i = 0; i < timers_shown(); i++)
         y = draw_timer(&now.timers[i], x, y, right);
     int from = first_shown();

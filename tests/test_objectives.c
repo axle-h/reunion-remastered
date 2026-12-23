@@ -14,6 +14,7 @@
 #include "game/planetinfo.h"
 #include "game/options.h"
 #include "game/system.h"
+#include "platform/config.h"
 #include "platform/video.h"
 
 static bool ok = true;
@@ -243,13 +244,15 @@ static void test_drawer(void)
     ds.Game_StaffHired[3] = 2;
     Hints_Update(2500);
     CHECK(says("[x] Hire a developer") && says("+ Hint"));
+    CHECK(says("port menu (F1)"));
     swipe(150, 60, 150);
-    CHECK(says("(away)"));
+    CHECK(says("(away)") && !config.objectives_note);
     CHECK(!Hints_Pointer(POINTER_PRESS, 100, 150));  // the game's
     swipe(2, 6, 210);                                // too short
     CHECK(says("(away)"));
     swipe(2, 90, 210);
     CHECK(!says("(away)"));
+    CHECK(!says("port menu"));                       // told once
     CHECK(!Hints_Pointer(POINTER_PRESS, 100, 30));   // the toolbar
     swipe(100, 100, 65);                             // the title
     CHECK(says("(away)"));

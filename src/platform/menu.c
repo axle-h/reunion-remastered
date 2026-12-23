@@ -718,6 +718,11 @@ void menu_draw(SDL_Renderer *r)
     panel_end(r);
 }
 
+const char *menu_opened_by(void)
+{
+    return "F1";
+}
+
 void menu_run(void)
 {
     menu_open();

@@ -184,7 +184,8 @@ Changes to the game's design, all on unless you switch them off:
   five chapters of numbered subchapters. They wait in a drawer at the left:
   swipe or drag from the edge, or click the handle, to pull it out; swipe
   back or click its title to put it away. The title is the last subchapter
-  completed without a gap, so it gives nothing away. The targets are the
+  completed without a gap, so it gives nothing away. The first time, a note
+  says where to switch it off (the port menu, Improvements). The targets are the
   [walkthrough](docs/walkthrough.md)'s. What gives more away, such as whom
   to hire, waits behind the step's Hint button.
   When an ore holds up what you are building, a step says so ("Find Raenium
@@ -261,7 +262,7 @@ starts a comment.
 | | `window_width`, `window_height` | the window's size (1280×960) |
 | | `fullscreen_width`, `fullscreen_height` | the full-screen mode; 0 is the desktop's |
 | | `fullscreen_refresh` | its refresh rate in Hz; 0 is any |
-| `[game]` | `skip_intro`, `colony_stats`, `detoxin_rate` | `on`, `off` |
+| `[game]` | `skip_intro`, `colony_stats`, `detoxin_rate`, `objectives_note` | `on`, `off` |
 | | `language` | `english`, `german`, `french`, `italian` |
 | `[improvements]` | `more_stations`, `repeat_build`, `trade_routes`, `keyboard_play`, `no_building_limit`, `autosave`, `storage_full_message`, `university_courses`, `objectives`, `objective_timers`, `chapter_windows`, `chapter_saves` | `on`, `off` |
 | `[fixes]` | `find_jade`, `mine_all_systems`, `meteorite_droids`, `build_on_moons`, `derricks_on_moons`, `drifting_ship`, `disband_list_count`, `annihilate_leaves_screen`, `autoplace_when_full`, `away_staff_hidden`, `cargo_planet_cap`, `station_storage`, `garrison_losses`, `colony_setups`, `demolish_droids`, `building_limit`, `spy_reports`, `league_tip` | `on`, `off` |

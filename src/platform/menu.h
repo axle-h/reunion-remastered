@@ -59,6 +59,8 @@ void menu_set_hooks(const MenuHooks *hooks);
 // window), then drops the input it saw. Import game data runs the import
 // screen (platform/importscreen.h) from it.
 void menu_run(void);
+// What opens it, for texts: "F1".
+const char *menu_opened_by(void);
 
 // Draws the menu over the frame in render output pixels (menu_run makes it
 // the video overlay).

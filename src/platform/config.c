@@ -14,6 +14,7 @@ static constexpr Config DEFAULTS = {
     .window_height = 960,
     .colony_stats = true,
     .detoxin_rate = true,
+    .objectives_note = true,
     .language = LANGUAGE_ENGLISH,
 };
 
@@ -207,6 +208,8 @@ static void set_value(const char *section, const char *key, const char *v)
         config.colony_stats = b;
     else if (IS("game", "detoxin_rate") && parse_bool(v, &b))
         config.detoxin_rate = b;
+    else if (IS("game", "objectives_note") && parse_bool(v, &b))
+        config.objectives_note = b;
     else if (IS("game", "language") && gamedata_language_from_name(v) < LANGUAGE_COUNT)
         config.language = gamedata_language_from_name(v);
 #undef IS
@@ -293,6 +296,7 @@ bool config_save(void)
                            "skip_intro = %s\n"
                            "colony_stats = %s\n"
                            "detoxin_rate = %s\n"
+                           "objectives_note = %s\n"
                            "language = %s ; english | german | french | italian (the CD's)\n"
                            "\n[improvements]\n",
                            on_off(config.freeze_money), on_off(config.freeze_ore),
@@ -301,7 +305,7 @@ bool config_save(void)
                            config.window_width, config.window_height, config.fullscreen_width,
                            config.fullscreen_height, (double)config.fullscreen_refresh,
                            on_off(config.skip_intro), on_off(config.colony_stats),
-                           on_off(config.detoxin_rate),
+                           on_off(config.detoxin_rate), on_off(config.objectives_note),
                            gamedata_language_name(config.language)) > 0;
     for (int i = 0; ok && i < config.improvements.count; i++)
         ok = SDL_IOprintf(io, "%s = %s\n", config.improvements.keys[i],
