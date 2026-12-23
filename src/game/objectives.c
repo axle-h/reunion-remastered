@@ -310,7 +310,6 @@ static void chapter_new_home(void)
     reached(on_apollo || !unknown(P_STATION));
 
     sub("1.2", "First mines", true);
-    hire(BUILDER, 2, "Hire a builder", "Commanders. William Forbs, 70,000, can found colonies anywhere.");
     research(P_DROID);
     step("Mines on New Earth", home_buildings(K_MINE), 3, "Planet main, build.");
     step("Droids in those mines", body(AMNESTY, 5, 0)->Droids, 3, "Info-buy Miner droids, then assign them.");
@@ -326,7 +325,8 @@ static void chapter_new_home(void)
 
     sub("1.4", "The city", true);
     step("Vehicle plant", home_buildings(K_VEHICLE), 1, "Planet main, build. The Stadium needs it.");
-    step("Stadium", home_buildings(K_STADIUM), 1, "Planet main, build. Needs the better builder.");
+    hire(BUILDER, 2, "Hire a builder", "Elanor Brady, 26,000, will do for now. William Forbs, 70,000, can found colonies anywhere.");
+    step("Stadium", home_buildings(K_STADIUM), 1, "Planet main, build. Needs Elanor Brady or William Forbs.");
     step("Housing (Building)", home_buildings(K_HOUSING), 8, "More people, more tax: 7,000 live in each.");
 
     const int stations = Surface_CountBuildings(K_STATION, AMNESTY, 5, 1, false);
