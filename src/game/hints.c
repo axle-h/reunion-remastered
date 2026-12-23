@@ -303,8 +303,11 @@ static bool side_pointer(PointerPhase phase, float x, float y)
 {
     static bool held;
     static float from;
+    const bool over = x < 0 && vid_side_room() && improvements.objectives && have_now;
+    if (phase == POINTER_HOVER)
+        return over;
     if (phase == POINTER_PRESS) {
-        held = x < 0 && vid_side_room() && improvements.objectives && have_now;
+        held = over;
         from = x;
         return held;
     }
@@ -329,7 +332,7 @@ bool Hints_Pointer(PointerPhase phase, float x, float y)
     y /= 1.2f;  // the picture's lines
     if (side_pointer(phase, x, y))
         return true;
-    if (vid_side_room())
+    if (phase == POINTER_HOVER || vid_side_room())
         return false;
     if (phase == POINTER_PRESS) {
         if (!visible())

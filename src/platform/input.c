@@ -141,6 +141,18 @@ static bool to_hook(PointerPhase phase, float wx, float wy)
     return phase == POINTER_PRESS ? taken : true;
 }
 
+static void hover(float wx, float wy)
+{
+    if (!pointer_hook || !vid_renderer() || hook_holds)
+        return;
+    float x, y;
+    SDL_RenderCoordinatesFromWindow(vid_renderer(), wx, wy, &x, &y);
+    if (pointer_hook(POINTER_HOVER, x, y))
+        SDL_ShowCursor();
+    else if (SDL_CursorVisible())
+        SDL_HideCursor();
+}
+
 void input_pump(void)
 {
     SDL_Event e;
@@ -151,6 +163,7 @@ void input_pump(void)
             quit = true;
             break;
         case SDL_EVENT_MOUSE_MOTION:
+            hover(e.motion.x, e.motion.y);
             if (to_hook(POINTER_MOVE, e.motion.x, e.motion.y))
                 break;
             set_position(e.motion.x, e.motion.y);
