@@ -33,13 +33,109 @@ static bool have_focus;
 // What Alt+Enter goes back to from a window.
 static ConfigDisplay last_fullscreen = CONFIG_DESKTOP;
 
+// --- The side column ----------------------------------------------------------
+
+static bool side, side_wanted;
+static bool wide;         // the window has room for the column
+static int own_w, own_h;  // the size last given to the window
+
+bool vid_side_room(void)
+{
+#ifdef SIDE_COLUMN
+    int w = 0, h = 0;
+    return renderer && SDL_GetRenderOutputSize(renderer, &w, &h) && w * 2 >= h * 3;
+#else
+    return false;
+#endif
+}
+
+void vid_set_side(bool on)
+{
+    side_wanted = on;
+}
+
+bool vid_side(void)
+{
+    return side;
+}
+
+SDL_FRect vid_side_rect(void)
+{
+    int w = 0, h = 0;
+    SDL_GetRenderOutputSize(renderer, &w, &h);
+    const float all = VID_WIDTH + (side ? VID_SIDE_WIDTH : 0);
+    const float scale = SDL_min((float)w / all, (float)h / DISPLAY_HEIGHT);
+    return (SDL_FRect){side ? ((float)w - all * scale) / 2 : 0, ((float)h - DISPLAY_HEIGHT * scale) / 2,
+                       VID_SIDE_WIDTH * scale, DISPLAY_HEIGHT * scale};
+}
+
+void vid_view_picture(int w)
+{
+    const int column = side ? VID_SIDE_WIDTH * w / VID_WIDTH : 0;
+    const SDL_Rect picture = {column, 0, w, w * 3 / 4};
+    SDL_SetRenderLogicalPresentation(renderer, w + column, w * 3 / 4, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    SDL_SetRenderViewport(renderer, side ? &picture : nullptr);
+}
+
+void vid_view_screen(void)
+{
+    SDL_SetRenderViewport(renderer, nullptr);
+    SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
+}
+
+static int mode_width(void)
+{
+    return mode == VID_MODE_12H ? VID12_WIDTH : VID_WIDTH;
+}
+
+// What the column adds to a window h high.
+static int beside(int h)
+{
+#ifdef SDL_PLATFORM_MACOS
+    return wide ? h * VID_SIDE_WIDTH / DISPLAY_HEIGHT : 0;
+#else
+    (void)h;
+    return 0;
+#endif
+}
+
+// The window for config's picture; smaller if the screen is not that wide.
+static void fit_window(void)
+{
+    own_w = config.window_width + beside(config.window_height);
+    own_h = config.window_height;
+    SDL_Rect screen;
+    SDL_DisplayID display = window ? SDL_GetDisplayForWindow(window) : SDL_GetPrimaryDisplay();
+    if (own_w > config.window_width && SDL_GetDisplayUsableBounds(display, &screen) && own_w > screen.w) {
+        own_h = own_h * screen.w / own_w;
+        own_w = screen.w;
+    }
+}
+
+void vid_set_wide(bool on)
+{
+    if (wide == on)
+        return;
+    wide = on;
+    if (!window || !beside(DISPLAY_HEIGHT) == on || config.display != CONFIG_WINDOWED
+        || (SDL_GetWindowFlags(window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)))
+        return;
+    vid_apply_display();
+    // Not over the screen's edge.
+    SDL_Rect screen;
+    int x, y;
+    if (SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(window), &screen)
+        && SDL_GetWindowPosition(window, &x, &y) && x + own_w > screen.x + screen.w)
+        SDL_SetWindowPosition(window, SDL_max(screen.x + screen.w - own_w, screen.x), y);
+}
+
 static bool make_texture(void)
 {
     SDL_DestroyTexture(texture);
     texture = nullptr;
     int w = mode == VID_MODE_12H ? VID12_WIDTH : VID_WIDTH;
     int h = mode == VID_MODE_12H ? VID12_HEIGHT : VID_HEIGHT;
-    SDL_SetRenderLogicalPresentation(renderer, w, w * 3 / 4, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    vid_view_picture(w);
     texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XRGB8888,
                                 SDL_TEXTUREACCESS_STREAMING, w, h);
     if (!texture) {
@@ -116,7 +212,8 @@ bool vid_init(const char *title)
 #ifdef __EMSCRIPTEN__
     flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #endif
-    if (!SDL_CreateWindowAndRenderer(title, config.window_width, config.window_height, flags,
+    fit_window();
+    if (!SDL_CreateWindowAndRenderer(title, own_w, own_h, flags,
                                      &window, &renderer)) {
         SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "Window: %s", SDL_GetError());
         return false;
@@ -180,6 +277,10 @@ static void draw_focus(void)
 
 void vid_present(void)
 {
+    if (side != (side_wanted && vid_side_room())) {
+        side = !side;
+        vid_view_picture(mode_width());
+    }
     uint32_t lut[256];
     for (int i = 0; i < 256; i++) {
         // Expand 6-bit DAC values to 8 bits.
@@ -216,15 +317,12 @@ void vid_present(void)
     SDL_RenderTexture(renderer, texture, nullptr, nullptr);
     if (have_focus && mode == VID_MODE_13H)
         draw_focus();
-    if (hud && !overlay)
+    if (hud && (!overlay || side))
         hud(renderer);
     if (overlay) {
-        int w, h;
-        SDL_RendererLogicalPresentation lp;
-        SDL_GetRenderLogicalPresentation(renderer, &w, &h, &lp);
-        SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
+        vid_view_screen();
         overlay(renderer);
-        SDL_SetRenderLogicalPresentation(renderer, w, h, lp);
+        vid_view_picture(mode_width());
     }
 
     SDL_RenderPresent(renderer);
@@ -258,7 +356,8 @@ void vid_apply_display(void)
 #endif
     if (config.display == CONFIG_WINDOWED) {
         SDL_SetWindowFullscreen(window, false);
-        SDL_SetWindowSize(window, config.window_width, config.window_height);
+        fit_window();
+        SDL_SetWindowSize(window, own_w, own_h);
         return;
     }
     last_fullscreen = config.display;
@@ -295,8 +394,11 @@ void vid_window_event(const SDL_Event *e)
     // A window resized by hand keeps its size.
     if (e->type == SDL_EVENT_WINDOW_RESIZED && config.display == CONFIG_WINDOWED && window
         && !(SDL_GetWindowFlags(window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED))) {
-        config.window_width = e->window.data1;
-        config.window_height = e->window.data2;
+        const int w = e->window.data1, h = e->window.data2;
+        if (w == own_w && h == own_h)
+            return;  // not by hand
+        config.window_width = SDL_max(w - beside(h), VID_WIDTH);
+        config.window_height = h;
     }
 }
 

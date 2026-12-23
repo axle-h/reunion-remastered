@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include "platform/config.h"
+#include "platform/video.h"
 
 Improvements improvements;
 
@@ -62,4 +63,5 @@ void Improvements_Init(bool scripted)
 {
     for (int i = 0; i < Improvements_Count; i++)
         *Improvements_List[i].value = !scripted && config_improvement(Improvements_List[i].key);
+    vid_set_wide(improvements.objectives);
 }

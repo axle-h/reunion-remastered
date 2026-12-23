@@ -79,9 +79,31 @@ int vid_fullscreen_modes(SDL_DisplayMode *modes, int max);
 // Drawn over every presented frame, in render output pixels with no
 // logical presentation (the port menu). nullptr: none.
 void vid_set_overlay(void (*draw)(SDL_Renderer *));
+// A screen or window wider than the 4:3 picture has room beside it. With the
+// side column on, the picture stands at the right and the column, as high as
+// the picture, at its left (the objectives, game/hints.h). The game's
+// coordinates stay as they are; the column's are left of 0.
+#if defined SDL_PLATFORM_MACOS || defined SDL_PLATFORM_VITA
+#define SIDE_COLUMN
+#endif
+enum : int { VID_SIDE_WIDTH = 104 };  // of the logical 320x240
+bool vid_side_room(void);    // is the window wide enough?
+void vid_set_side(bool on);  // from the next frame
+bool vid_side(void);
+// The column in render output pixels; while it is off, the same at the
+// window's left edge.
+SDL_FRect vid_side_rect(void);
+// Widens the window by the column (config.window_width is the picture's), or
+// takes that back.
+void vid_set_wide(bool on);
+// Where to draw: the picture, w (320 or 640) logical pixels wide and 3/4 of
+// that high, or all of the window in render output pixels.
+void vid_view_picture(int w);
+void vid_view_screen(void);
 // Drawn over the game's frame and under the overlay, with the game's logical
 // presentation (320x240 in mode 13h), which it leaves as it was: the
-// objectives (game/hints.h). nullptr: none.
+// objectives (game/hints.h). With the side column on also under an overlay.
+// nullptr: none.
 void vid_set_hud(void (*draw)(SDL_Renderer *));
 // A frame drawn around the rectangle (game pixels of mode 13h) on every
 // presented frame, over the game and under the overlay: the keyboard's

@@ -450,6 +450,7 @@ int main(int argc, char *argv[])
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_Init: %s", SDL_GetError());
         return 1;
     }
+    vid_set_wide(!replay && !autopilot_active() && config_improvement("objectives"));
     if (!vid_init("Reunion")) {
         SDL_Quit();
         return 1;

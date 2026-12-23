@@ -4,7 +4,10 @@
 // subchapter after it. Switched by improvements.objectives, .objective_timers
 // and .chapter_windows (game/improvements.h).
 //
-// It is a drawer: a swipe from the left edge, or a click on its handle there,
+// Where the window has room beside the picture (platform/video.h) they stand
+// there all the time; a swipe to the left or a click on the title puts them
+// away, and a click beside the picture brings them back. Else it is a
+// drawer: a swipe from the left edge, or a click on its handle there,
 // pulls it out, and a swipe to the left or a click on its title puts it back.
 // On the command centre it is out until it is put back; on the other
 // screens, which have controls there, it waits behind its handle, which

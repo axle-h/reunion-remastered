@@ -74,6 +74,19 @@ static bool window_pending;   // a new chapter's window
 static uint64_t window_ms;
 static bool show_chapter;     // of the game just loaded
 
+// The side column (platform/video.h), in pixels as high as the picture's.
+enum : int {
+    SIDE_W = 117,
+    SIDE_MARGIN = 5,
+    SIDE_RIGHT = SIDE_W - 7,
+    SIDE_COLS = 17,
+    STEP_COLS_SIDE = SIDE_COLS - 2,
+    NOTE_MS = 2 * 60 * 1000,
+};
+static bool side_out = true;
+static int side_title_end, side_hint, side_hint_end;  // lines: the title's, the hint's with its step
+static uint64_t side_since;
+
 static int32_t game_hours(void)
 {
     return ((ds.Game_Year * 12 + ds.Game_Month) * 30 + ds.Game_Day) * 24 + ds.Game_Hour;
@@ -125,6 +138,8 @@ static void compute(uint64_t ms)
 void Hints_Update(uint64_t ms)
 {
     clock_ms = ms;
+    vid_set_side(side_out && improvements.objectives && Options_GameRunning() && have_now
+                 && now.current >= 0 && vid_mode() == VID_MODE_13H);
     if (!(improvements.objectives || improvements.chapter_windows) || !Options_GameRunning()
         || !screen_allowed())
         return;
@@ -265,21 +280,57 @@ static int panel_x(void)
     return (int)SDL_lroundf((part - 1) * PANEL_W);
 }
 
-static void pull(bool to)
+// Put away, the drawer has been seen, and its note with it.
+static void note_seen(void)
 {
-    // Put away, the drawer has been seen, and its note with it.
-    if (out && !to && config.objectives_note) {
+    if (config.objectives_note) {
         config.objectives_note = false;
         config_save();
     }
+}
+
+static void pull(bool to)
+{
+    if (out && !to)
+        note_seen();
     out = to;
     if (screen == SCREEN_COMMAND)
         centre_out = to;
 }
 
+// In the column, or beside the picture where it would be.
+static bool side_pointer(PointerPhase phase, float x, float y)
+{
+    static bool held;
+    static float from;
+    if (phase == POINTER_PRESS) {
+        held = x < 0 && vid_side_room() && improvements.objectives && have_now;
+        from = x;
+        return held;
+    }
+    if (!held)
+        return false;
+    if (phase == POINTER_RELEASE) {
+        held = false;
+        if (!vid_side()) {
+            side_out = true;
+        } else if (x - from < -3 * SWIPE || y < (float)side_title_end) {
+            side_out = false;
+            note_seen();
+        } else if (hinted() && y >= (float)side_hint && y < (float)side_hint_end) {
+            SDL_strlcpy(hint_for, hint_open() ? "" : hinted()->text, sizeof hint_for);
+        }
+    }
+    return true;
+}
+
 bool Hints_Pointer(PointerPhase phase, float x, float y)
 {
     y /= 1.2f;  // the picture's lines
+    if (side_pointer(phase, x, y))
+        return true;
+    if (vid_side_room())
+        return false;
     if (phase == POINTER_PRESS) {
         if (!visible())
             return false;
@@ -510,28 +561,57 @@ static void tick_mark(int x, int y, Color c)
     }
 }
 
+// One texture for good; a new renderer (tests) has destroyed its last.
+typedef struct Sheet {
+    SDL_Texture *texture;
+    SDL_Renderer *owner;
+} Sheet;
+
+static bool fill_sheet(Sheet *s, SDL_Renderer *r)
+{
+    if (!s->texture || s->owner != r) {
+        s->owner = r;
+        s->texture = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
+                                       VID_WIDTH, VID_HEIGHT);
+        SDL_SetTextureBlendMode(s->texture, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(s->texture, SDL_SCALEMODE_PIXELART);
+    }
+    return s->texture && SDL_UpdateTexture(s->texture, nullptr, canvas, sizeof canvas[0]);
+}
+
 static void present_canvas(SDL_Renderer *r, uint8_t dim)
 {
+    static Sheet sheet;
     int w, h;
     SDL_RendererLogicalPresentation lp;
+    SDL_Rect view;
+    const bool viewport = SDL_RenderViewportSet(r);
+    SDL_GetRenderViewport(r, &view);
     SDL_GetRenderLogicalPresentation(r, &w, &h, &lp);
-    SDL_SetRenderLogicalPresentation(r, VID_WIDTH, VID_WIDTH * 3 / 4, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    vid_view_picture(VID_WIDTH);
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     if (dim) {
         SDL_SetRenderDrawColor(r, 0, 0, 0, dim);
         SDL_RenderFillRect(r, nullptr);
     }
-    SDL_Surface *surface = SDL_CreateSurfaceFrom(VID_WIDTH, VID_HEIGHT, SDL_PIXELFORMAT_ARGB8888,
-                                                 canvas, sizeof canvas[0]);
-    SDL_Texture *t = SDL_CreateTextureFromSurface(r, surface);
-    if (t) {
-        SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
-        SDL_SetTextureScaleMode(t, SDL_SCALEMODE_PIXELART);
-        SDL_RenderTexture(r, t, nullptr, nullptr);
-        SDL_DestroyTexture(t);
-    }
-    SDL_DestroySurface(surface);
+    if (fill_sheet(&sheet, r))
+        SDL_RenderTexture(r, sheet.texture, nullptr, nullptr);
     SDL_SetRenderLogicalPresentation(r, w, h, lp);
+    SDL_SetRenderViewport(r, viewport ? &view : nullptr);
+}
+
+static void present_side(SDL_Renderer *r, int w)
+{
+    static Sheet sheet;
+    // Whole pixels for the letters where there are enough.
+    SDL_FRect to = vid_side_rect();
+    const SDL_FRect from = {0, 0, (float)w, VID_HEIGHT};
+    if (to.w >= (float)w)
+        to.w = SDL_floorf(to.w / (float)w) * (float)w;
+    vid_view_screen();
+    if (fill_sheet(&sheet, r))
+        SDL_RenderTexture(r, sheet.texture, &from, &to);
+    vid_view_picture(vid_mode() == VID_MODE_12H ? VID12_WIDTH : VID_WIDTH);
 }
 
 // --- The drawer -----------------------------------------------------------------------
@@ -588,14 +668,14 @@ static int draw_step(const ObjectiveStep *g, bool first, int x, int y, int right
 }
 
 // A button with a plus, or a minus and the hint.
-static void draw_hint(int x, int y)
+static void draw_hint(int x, int y, size_t cols)
 {
     fill(x, y, 7, 7, TEAL);
     fill(x + 1, y + 1, 5, 5, BLACK);
     fill(x + 2, y + 3, 3, 1, TEAL);
     if (!hint_open())
         fill(x + 3, y + 2, 1, 3, TEAL);
-    wrapped(x + 2 * CHAR, y, hint_open() ? hinted()->tip : "Hint", STEP_COLS, TEAL);
+    wrapped(x + 2 * CHAR, y, hint_open() ? hinted()->tip : "Hint", cols, TEAL);
 }
 
 static void draw_panel(void)
@@ -624,7 +704,7 @@ static void draw_panel(void)
     for (int i = from; i < SDL_min(s->count, from + SHOWN) && y <= bottom; i++) {
         y = draw_step(&s->steps[i], i == open, x, y, right);
         if (i == open && hinted()) {
-            draw_hint(x, hint_top());
+            draw_hint(x, hint_top(), STEP_COLS);
             y = hint_top() + hint_height();
         }
     }
@@ -639,9 +719,129 @@ static void draw_handle(void)
           !late ? YELLOW : clock_ms / 400 % 2 ? RED : (Color){160, 40, 16});
 }
 
+// Draws a step, or only measures it; the y after it.
+static int side_step(const ObjectiveStep *g, bool first, int y, bool measure)
+{
+    enum : int { X = SIDE_MARGIN + 2 * CHAR, COLS_IN = SIDE_COLS - 2 };
+    char buf[24];
+    const bool is_done = Objectives_StepDone(g);
+    const Color c = is_done ? GREY : first ? WHITE : BLUE;
+    progress(g, buf, sizeof buf);
+    if (is_done)
+        buf[0] = '\0';
+    const int rows = lines(g->text, COLS_IN);
+    // The numbers go behind a short text, else under it.
+    const bool beside = rows == 1 && (int)(SDL_strlen(g->text) + 1 + SDL_strlen(buf)) <= COLS_IN;
+    const int text_end = y + rows * LINE, end = text_end + (buf[0] ? (beside ? 0 : LINE) + 3 : 0) + 2;
+    if (measure)
+        return end;
+    if (is_done) {
+        tick_mark(SIDE_MARGIN, y, GREEN);
+    } else {
+        fill(SIDE_MARGIN, y, 7, 7, first ? YELLOW : BLUE);
+        if (!first)
+            fill(SIDE_MARGIN + 1, y + 1, 5, 5, BLACK);
+    }
+    wrapped(X, y, g->text, COLS_IN, c);
+    if (buf[0]) {
+        const int full = SIDE_RIGHT - X;
+        text_right(SIDE_RIGHT, end - 5 - LINE, buf, first ? YELLOW : BLUE);
+        fill(X, end - 5, full, 1, TRACK);
+        fill(X, end - 5, (int)((int64_t)full * SDL_min(g->have, g->need) / g->need), 1, YELLOW);
+    }
+    return end;
+}
+
+static int side_hint_height(void)
+{
+    return (hint_open() ? lines(hinted()->tip, STEP_COLS_SIDE) : 1) * LINE + 3;
+}
+
+static void draw_side(SDL_Renderer *r)
+{
+    const Subchapter *s = current();
+    const int open = Objectives_FirstOpen(s);
+    char buf[80];
+    light = 255;
+    SDL_memset(canvas, 0, sizeof canvas);
+    fill(0, 0, SIDE_W, VID_HEIGHT, BLACK);
+    fill(SIDE_W - 3, 0, 1, VID_HEIGHT, TRACK);
+    fill(SIDE_W - 2, 0, 1, VID_HEIGHT, (Color){96, 150, 150});
+    fill(SIDE_W - 1, 0, 1, VID_HEIGHT, TRACK);
+
+    title_text(buf, sizeof buf);
+    int y = wrapped(SIDE_MARGIN, 5, buf, SIDE_COLS - 1, TEAL) + 1;
+    arrow(SIDE_RIGHT - 5, 5, true, BLUE);
+    side_title_end = y;
+    fill(SIDE_MARGIN, y, SIDE_RIGHT - SIDE_MARGIN, 1, TRACK);
+    y += 5;
+    for (int i = 0; i < timers_shown(); i++) {
+        const ObjectiveTimer *t = &now.timers[i];
+        const Color c = !is_late(t) ? YELLOW : clock_ms / 400 % 2 ? RED : (Color){160, 40, 16};
+        y = wrapped(SIDE_MARGIN, y, t->text, SIDE_COLS, c);
+        time_left(t, buf, sizeof buf);
+        text_right(SIDE_RIGHT, y, buf, c);
+        y += LINE;
+        const int full = SIDE_RIGHT - SIDE_MARGIN;
+        fill(SIDE_MARGIN, y, full, 2, TRACK);
+        fill(SIDE_MARGIN, y, SDL_clamp(full * t->hours / t->span, 1, full), 2, c);
+        y += 6;
+    }
+
+    int bottom = VID_HEIGHT - 3;
+    if (config.objectives_note) {
+        if (!side_since)
+            side_since = clock_ms;
+        note_text(buf, sizeof buf);
+        bottom -= lines(buf, SIDE_COLS) * LINE + 4;
+        fill(SIDE_MARGIN, bottom, SIDE_RIGHT - SIDE_MARGIN, 1, TRACK);
+        wrapped(SIDE_MARGIN, bottom + 4, buf, SIDE_COLS, GREY);
+        if (clock_ms - side_since > NOTE_MS)
+            note_seen();
+    }
+    // If not all fits, what is done goes first.
+    int height = hinted() ? side_hint_height() : 0, from = 0;
+    for (int i = 0; i < s->count; i++)
+        height += side_step(&s->steps[i], false, 0, true);
+    for (; from < open && y + height > bottom; from++)
+        height -= side_step(&s->steps[from], false, 0, true);
+    side_hint = side_hint_end = 0;
+    for (int i = from; i < s->count && side_step(&s->steps[i], false, y, true) <= bottom + 2; i++) {
+        const int top = y;
+        y = side_step(&s->steps[i], i == open, y, false);
+        if (i == open && hinted()) {
+            draw_hint(SIDE_MARGIN, y, STEP_COLS_SIDE);
+            y += side_hint_height();
+            side_hint = top;
+            side_hint_end = y;
+        }
+    }
+    present_side(r, SIDE_W);
+}
+
+// Put away: its handle at the window's edge.
+static void draw_side_handle(SDL_Renderer *r)
+{
+    light = 255;
+    SDL_memset(canvas, 0, sizeof canvas);
+    fill(0, HANDLE_Y, 11, HANDLE_H, TRACK);
+    fill(0, HANDLE_Y + 1, 10, HANDLE_H - 2, BLACK);
+    arrow(2, HANDLE_Y + HANDLE_H / 2 - 4, false, YELLOW);
+    present_side(r, SIDE_W);
+}
+
 static void draw(SDL_Renderer *r)
 {
     Hints_Update(SDL_GetTicks());
+    if (vid_side_room() && improvements.objectives) {
+        if (!Options_GameRunning() || !have_now || now.current < 0 || vid_mode() != VID_MODE_13H)
+            return;
+        if (vid_side())
+            draw_side(r);
+        else if (!side_out)
+            draw_side_handle(r);
+        return;
+    }
     if (vid_mode() != VID_MODE_13H || !visible())
         return;
     light = picture_light();
@@ -857,6 +1057,7 @@ void Hints_Start(void)
 void Hints_Stop(void)
 {
     vid_set_hud(nullptr);
+    vid_set_side(false);
     input_set_pointer_hook(nullptr);
     timing_set_hold_hook(nullptr);
     window_pending = false;
