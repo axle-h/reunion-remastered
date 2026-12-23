@@ -38,12 +38,14 @@ static ConfigDisplay last_fullscreen = CONFIG_DESKTOP;
 static bool side, side_wanted;
 static bool wide;         // the window has room for the column
 static int own_w, own_h;  // the size last given to the window
+static uint64_t own_ms;   // and when
+static int most_w;        // what the system made of a wider one; 0: it never did
 
 bool vid_side_room(void)
 {
 #ifdef SIDE_COLUMN
     int w = 0, h = 0;
-    return renderer && SDL_GetRenderOutputSize(renderer, &w, &h) && w * 2 >= h * 3;
+    return renderer && SDL_GetRenderOutputSize(renderer, &w, &h) && w * 20 >= h * 29;
 #else
     return false;
 #endif
@@ -106,9 +108,13 @@ static void fit_window(void)
     own_h = config.window_height;
     SDL_Rect screen;
     SDL_DisplayID display = window ? SDL_GetDisplayForWindow(window) : SDL_GetPrimaryDisplay();
-    if (own_w > config.window_width && SDL_GetDisplayUsableBounds(display, &screen) && own_w > screen.w) {
-        own_h = own_h * screen.w / own_w;
-        own_w = screen.w;
+    own_ms = SDL_GetTicks();
+    if (own_w == config.window_width || !SDL_GetDisplayUsableBounds(display, &screen))
+        return;
+    const int most = most_w ? SDL_min(most_w, screen.w) : screen.w;
+    if (own_w > most) {
+        own_h = own_h * most / own_w;
+        own_w = most;
     }
 }
 
@@ -397,6 +403,13 @@ void vid_window_event(const SDL_Event *e)
         const int w = e->window.data1, h = e->window.data2;
         if (w == own_w && h == own_h)
             return;  // not by hand
+        // Nor this: macOS keeps room for Stage Manager and makes a window
+        // narrower, but not lower.
+        if (beside(h) && w < own_w && h == own_h && SDL_GetTicks() - own_ms < 1000) {
+            most_w = w;
+            vid_apply_display();
+            return;
+        }
         config.window_width = SDL_max(w - beside(h), VID_WIDTH);
         config.window_height = h;
     }

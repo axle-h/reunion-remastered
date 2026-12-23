@@ -603,11 +603,12 @@ static void present_canvas(SDL_Renderer *r, uint8_t dim)
 static void present_side(SDL_Renderer *r, int w)
 {
     static Sheet sheet;
-    // Whole pixels for the letters where there are enough.
     SDL_FRect to = vid_side_rect();
     const SDL_FRect from = {0, 0, (float)w, VID_HEIGHT};
-    if (to.w >= (float)w)
-        to.w = SDL_floorf(to.w / (float)w) * (float)w;
+    // Whole pixels for the letters if that leaves no gap.
+    const float whole = SDL_floorf(to.w / (float)w) * (float)w;
+    if (to.w - whole < to.w / 32)
+        to.w = whole;
     vid_view_screen();
     if (fill_sheet(&sheet, r))
         SDL_RenderTexture(r, sheet.texture, &from, &to);
