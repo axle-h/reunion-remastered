@@ -183,9 +183,12 @@ Changes to the game's design, all on unless you switch them off:
 - **Objectives:** what to do next, with numbers ("Build Hunters 7/20"), in
   five chapters of numbered subchapters. They wait in a drawer at the left:
   swipe or drag from the edge, or click the handle, to pull it out; swipe
-  back or click its title to put it away. The targets are the
+  back or click its title to put it away. The title is the last subchapter
+  completed without a gap, so it gives nothing away. The targets are the
   [walkthrough](docs/walkthrough.md)'s. What gives more away, such as whom
   to hire, waits behind the step's Hint button.
+  When an ore holds up what you are building, a step says so ("Find Raenium
+  near Jade"), and its Hint names the place.
 - **Time left:** with the objectives, the days to the next meeting or
   attack. The last fifth is red, on the drawer's handle too.
 - **Chapter windows:** as each chapter begins, the story so far and what

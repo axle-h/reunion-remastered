@@ -39,10 +39,10 @@ enum : int {
     WINDOW_W = 296,
     WINDOW_COLS = (WINDOW_W - 2 * MARGIN) / CHAR,
     REFRESH_MS = 250,
-    BANNER_MS = 5000,
     WINDOW_MIN_MS = 500,  // a click meant for the game doesn't close it
     NEW_GAME_HOURS = 48,  // a jump in the date: another game was loaded
 };
+enum : int { TITLE_COLS = 26 };  // in the drawer's title bar, before its arrow
 enum : int { SCREEN_COMMAND = 1, SCREEN_SURFACE = 20, SCREEN_NONE = 0 };
 
 typedef struct Color {
@@ -67,8 +67,6 @@ static struct {
     bool handle;    // the press was on the handle
     float x, from;  // where the press was, and `shown` then
 } drag;
-static char banner[2][48];    // the subchapter finished last, and what follows
-static uint64_t banner_ms;
 static char hint_for[40];     // the step whose hint the player has opened
 static bool window_pending;   // a new chapter's window
 static uint64_t window_ms;
@@ -111,27 +109,11 @@ static void compute(uint64_t ms)
         now.timer_count = 0;
     // The game starts on this day; a loaded one is in the middle of a chapter.
     bool begins = !have_now && ds.Game_Year == 2927 && ds.Game_Month == 8 && ds.Game_Day == 13;
-    if (!same_game)
-        banner[0][0] = '\0';
     if (begins || show_chapter || (same_game && now.number > before.number)) {
         window_pending = improvements.chapter_windows;
         show_chapter = false;
-        banner[0][0] = '\0';
     } else if (!same_game) {
         window_pending = false;
-    } else if (now.number == before.number && before.current >= 0) {
-        const char *number = before.subs[before.current].number;
-        for (int i = 0; i < now.count; i++) {
-            const Subchapter *s = &now.subs[i];
-            if (SDL_strcmp(s->number, number) != 0 || Objectives_FirstOpen(s) < s->count)
-                continue;
-            SDL_snprintf(banner[0], sizeof banner[0], "%s %s - COMPLETE", s->number, s->title);
-            banner[1][0] = '\0';
-            if (now.current >= 0)
-                SDL_snprintf(banner[1], sizeof banner[1], "Next: %s %s", current()->number,
-                             current()->title);
-            banner_ms = ms;
-        }
     }
     now_hours = hours;
     have_now = true;
@@ -179,11 +161,6 @@ void Hints_CloseWindow(void)
     if (window_pending)
         pull(true);  // on to the first step
     window_pending = false;
-}
-
-static bool showing_banner(void)
-{
-    return banner[0][0] && clock_ms - banner_ms < BANNER_MS;
 }
 
 // "7/20", "35%", or nothing for what is done at once.
@@ -332,6 +309,36 @@ bool Hints_Pointer(PointerPhase phase, float x, float y)
     return true;
 }
 
+static void upper(char *dst, const char *src, size_t size)
+{
+    SDL_strlcpy(dst, src, size);
+    for (; *dst; dst++)
+        *dst = (char)SDL_toupper(*dst);
+}
+
+// How far the player is, not what comes: "3.1 THE FIRST ATTACK DONE". Before
+// a chapter's first one, the chapter behind.
+static void title_text(char *buf, size_t size)
+{
+    const Subchapter *s = Objectives_Completed(&now);
+    char name[40];
+    if (!s && now.number == 1) {
+        SDL_strlcpy(buf, "OBJECTIVES", size);
+        return;
+    }
+    upper(name, s ? s->title : Objectives_ChapterName(now.number - 1), sizeof name);
+    if (s)
+        SDL_snprintf(buf, size, "%s %s", s->number, name);
+    else
+        SDL_snprintf(buf, size, "%d %s", now.number - 1, name);
+    const char *const words[] = {" COMPLETED", " DONE"};  // the longer if it fits
+    for (int i = 0; i < 2; i++)
+        if (SDL_strlen(buf) + SDL_strlen(words[i]) <= TITLE_COLS) {
+            SDL_strlcat(buf, words[i], size);
+            return;
+        }
+}
+
 const char *Hints_Describe(char *buf, int size)
 {
     buf[0] = '\0';
@@ -341,10 +348,10 @@ const char *Hints_Describe(char *buf, int size)
 #define ADD(...) SDL_snprintf(buf + SDL_strlen(buf), cap - SDL_strlen(buf), __VA_ARGS__)
     if (window_pending)
         ADD("window: %d %s\n", now.number, now.chapter);
-    if (showing_banner())
-        ADD("banner: %s\n", banner[0]);
     const Subchapter *s = current();
-    ADD("%s %s%s\n", s->number, s->title, out ? "" : " (away)");
+    char title[48];
+    title_text(title, sizeof title);
+    ADD("%s%s\n", title, out ? "" : " (away)");
     char p[24];
     for (int i = 0; i < timers_shown(); i++) {
         time_left(&now.timers[i], p, sizeof p);
@@ -511,13 +518,6 @@ static void present_canvas(SDL_Renderer *r, uint8_t dim)
 
 // --- The drawer -----------------------------------------------------------------------
 
-static void upper(char *dst, const char *src, size_t size)
-{
-    SDL_strlcpy(dst, src, size);
-    for (; *dst; dst++)
-        *dst = (char)SDL_toupper(*dst);
-}
-
 static bool is_late(const ObjectiveTimer *t)
 {
     return t->hours * 5 < t->span;
@@ -585,9 +585,8 @@ static void draw_panel(void)
     const Subchapter *s = current();
     const int open = Objectives_FirstOpen(s);
     const int left = panel_x(), x = left + MARGIN, right = left + PANEL_W - MARGIN;
-    char title[48], name[40];
-    upper(name, s->title, sizeof name);
-    SDL_snprintf(title, sizeof title, "%s %s", s->number, name);
+    char title[48];
+    title_text(title, sizeof title);
     title_bar(left, MENU_BOTTOM, PANEL_W, title);
     arrow(right - 14, MENU_BOTTOM + 4, true, BLUE);
     box(left, MENU_BOTTOM + BAR_H, PANEL_W, VID_HEIGHT - MENU_BOTTOM - BAR_H);
@@ -615,15 +614,6 @@ static void draw_handle(void)
           !late ? YELLOW : clock_ms / 400 % 2 ? RED : (Color){160, 40, 16});
 }
 
-static void draw_banner(void)
-{
-    int w = (int)SDL_max(SDL_strlen(banner[0]), SDL_strlen(banner[1])) * CHAR + 2 * MARGIN;
-    int x = (VID_WIDTH - w) / 2, y = MENU_BOTTOM + 4;
-    box(x, y, w, banner[1][0] ? 28 : 18);
-    text_centered(VID_WIDTH / 2, y + 6, banner[0], GREEN);
-    text_centered(VID_WIDTH / 2, y + 16, banner[1], TEAL);
-}
-
 static void draw(SDL_Renderer *r)
 {
     Hints_Update(SDL_GetTicks());
@@ -637,8 +627,6 @@ static void draw(SDL_Renderer *r)
         draw_panel();
     else
         draw_handle();
-    if (showing_banner())
-        draw_banner();
     present_canvas(r, 0);
 }
 
@@ -831,7 +819,6 @@ int Hints_Choose(const char *title, const HintsChoice *list, int count)
 void Hints_Start(void)
 {
     have_now = false;
-    banner[0][0] = '\0';
     window_pending = false;
     screen = SCREEN_NONE;
     centre_out = false;
